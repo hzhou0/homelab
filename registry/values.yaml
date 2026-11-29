@@ -1,0 +1,27 @@
+# homelab-registry values
+
+image:
+  repository: ghcr.io/project-zot/zot
+  tag: "v2.1.23"
+  pullPolicy: IfNotPresent
+
+# Created by hand before install (key htpasswd, bcrypt entries), so nothing sensitive reaches the
+# release history.
+htpasswdSecretName: registry-htpasswd
+pushUsers: [hedgehog]
+
+storage:
+  storageClass: topolvm-provisioner
+  size: 50Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+monitoring:
+  namespace: monitoring
+
+nodeSelector: {}

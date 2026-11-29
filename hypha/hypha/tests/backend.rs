@@ -149,40 +149,26 @@ async fn the_default_minio_cache_does_not_enforce_a_conditional_delete() {
         .is_err());
 }
 
-/// **`DeleteBucket` on a non-empty bucket is not portable.** S3 and MinIO answer `BucketNotEmpty`;
-/// SeaweedFS ships `allowDeleteBucketNotEmpty` on by default and deletes the bucket together with
-/// everything in it.
+/// **`DeleteBucket` on a non-empty bucket was not portable.** Older SeaweedFS shipped
+/// `allowDeleteBucketNotEmpty` on by default and deleted the bucket together with everything in it;
+/// 4.55 answers `BucketNotEmpty` like S3 and MinIO.
 ///
-/// hypha therefore gates emptiness itself (`BucketCtl::delete` lists the client namespace before
-/// it commits), and this is why: a delegated gate is not a weaker gate on the deployed backend, it is
-/// a recursive delete. The client-facing requirement is asserted where it belongs, in
-/// `conformance::delete_bucket_refuses_a_non_empty_bucket`, which passes on both.
+/// hypha still gates emptiness itself (`BucketCtl::delete` lists the client namespace before it
+/// commits): a backend default that flipped once can flip back, and on a backend that allows it a
+/// delegated gate is a recursive delete. The client-facing requirement is asserted where it belongs,
+/// in `conformance::delete_bucket_refuses_a_non_empty_bucket`.
 #[tokio::test]
-async fn a_non_empty_bucket_is_refused_by_only_one_of_the_two_backends() {
+async fn a_non_empty_bucket_is_refused_by_both_backends() {
     let h = Harness::durable().await;
     let raw = h.raw();
     let bucket = probe_bucket(&h, &raw, "ne").await;
     put_raw(&raw, &bucket, "k", b"one").await;
 
     let deleted = raw.delete_bucket().bucket(&bucket).send().await;
-    match external_cache_backend() {
-        Some(_) => {
-            deleted.expect("SeaweedFS is expected to delete a non-empty bucket");
-            assert!(
-                raw.head_object()
-                    .bucket(&bucket)
-                    .key("k")
-                    .send()
-                    .await
-                    .is_err(),
-                "and to take its contents with it — which is the whole hazard"
-            );
-        }
-        None => assert_eq!(
-            sdk_err_code(&deleted.expect_err("MinIO is expected to refuse")).as_deref(),
-            Some("BucketNotEmpty"),
-        ),
-    }
+    assert_eq!(
+        sdk_err_code(&deleted.expect_err("a non-empty bucket is refused")).as_deref(),
+        Some("BucketNotEmpty"),
+    );
 }
 
 /// **An emptied prefix does not always disappear.** SeaweedFS's filer holds real directory entries,

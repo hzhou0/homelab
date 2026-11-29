@@ -67,6 +67,9 @@ kube-prometheus-stack:
 
   grafana:
     enabled: true
+    # Ahead of the subchart's default for a security fix; drop once its appVersion catches up.
+    image:
+      tag: "13.1.11"
     affinity: *avoidSpot
     # See GOGC note on prometheusSpec above: collect earlier for a smaller heap, no hard limit. Only
     # the grafana container is Go; the two k8s-sidecar (Python) containers ignore this.

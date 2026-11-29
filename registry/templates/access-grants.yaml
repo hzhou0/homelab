@@ -1,0 +1,25 @@
+{{- /*
+Pulls arrive from nodes and pushes through the gateway; both are granted elsewhere. Only the
+scrape needs a grant here.
+*/ -}}
+{{- with .Values.monitoring.namespace }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-{{ include "registry.fullname" $ }}-metrics
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "registry.labels" $ | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "registry.selectorLabels" $ | nindent 6 }}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ . }}
+      toPorts:
+        - ports:
+            - port: {{ include "registry.port" $ | quote }}
+              protocol: TCP
+{{- end }}

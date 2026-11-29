@@ -7,7 +7,7 @@ services:
   seaweedfs:
     # Pinned to the same version `seaweedfs/Chart.lock` deploys, so a dialect difference found here
     # is one the cluster would have.
-    image: chrislusf/seaweedfs:4.37
+    image: chrislusf/seaweedfs:4.55
     # `server` runs master + volume + filer + the S3 gateway in one process: this stands in for a
     # cluster's storage semantics, not for its topology. The identity file is load-bearing rather
     # than realism — with none configured SeaweedFS serves anonymous requests but **refuses signed

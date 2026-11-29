@@ -1,0 +1,16 @@
+{{- with .Values.monitoring.namespace }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "registry.fullname" $ }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "registry.labels" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "registry.selectorLabels" $ | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+{{- end }}

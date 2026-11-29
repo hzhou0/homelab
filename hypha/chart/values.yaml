@@ -42,8 +42,7 @@ remote:
   region: us-west-4
 
 # The cache tier, required in durable mode too, where it stays the namespace and ETag projection.
-# SeaweedFS runs with auth off, so what the Secret holds is signed with and ignored there — but a
-# cache that does check gets the same treatment as the remote.
+# The cache verifies signatures, so the Secret's credentials must be an identity it knows.
 cache:
   endpoint: http://homelab-seaweedfs-s3.seaweedfs:8333
   region: us-east-1

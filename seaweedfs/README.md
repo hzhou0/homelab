@@ -32,13 +32,15 @@ should equal the number of storage nodes (one volume server each); keep them in 
 
 ## S3 endpoint
 
-The dedicated `s3` component gives hypha a stable Service to target. Auth is off because the network
-is the fence (see below); enable `seaweedfs.s3.enableAuth` and supply credentials if you widen access.
+The dedicated `s3` component gives hypha a stable Service to target. It requires signed requests:
+this SeaweedFS refuses an authenticated write when no identity is configured, and hypha always signs.
+A signature authenticates the client but encrypts nothing, so the network stays the fence (see below).
 
 ## Access control — the network is the fence
 
-Every surface here (S3 `:8333`, filer `:8888`, volume `:8080`, master `:9333`) serves **plaintext,
-unauthenticated** bytes, so access is gated entirely at the network layer:
+Every surface here (S3 `:8333`, filer `:8888`, volume `:8080`, master `:9333`) serves **plaintext**,
+and only S3 checks who is asking — the rest take no credentials at all, so access is gated at the
+network layer:
 
 - The namespace is **default-deny ingress** (the cilium `east-west-default-deny` CCNP). Only
   same-namespace traffic (the components themselves) and the monitoring scraper are admitted by

@@ -1,0 +1,14 @@
+apiVersion: v2
+name: homelab-registry
+description: >-
+  Zot as the cluster's own image registry: anonymous pulls, so nodes need no pull secret, and
+  htpasswd-authenticated pushes. Foundational — cluster-admin installs it into its own namespace.
+type: application
+version: 0.1.0
+appVersion: "v2.1.23"
+keywords:
+  - zot
+  - registry
+  - oci
+  - homelab
+home: https://github.com/project-zot/zot

@@ -1,0 +1,24 @@
+{{- $config := dict
+  "storage" (dict "rootDirectory" "/var/lib/registry" "gc" true)
+  "http" (dict
+    "address" "0.0.0.0"
+    "port" (include "registry.port" .)
+    "compat" (list "docker2s2")
+    "auth" (dict "htpasswd" (dict "path" "/etc/zot/htpasswd/htpasswd"))
+    "accessControl" (dict
+      "repositories" (dict "**" (dict
+        "anonymousPolicy" (list "read")
+        "policies" (list (dict "users" .Values.pushUsers "actions" (list "read" "create" "update" "delete")))))
+      "metrics" (dict "anonymousPolicy" (list "read"))))
+  "log" (dict "level" "info")
+  "extensions" (dict "metrics" (dict "enable" true "prometheus" (dict "path" "/metrics")))
+}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "registry.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+data:
+  config.json: {{ toPrettyJson $config | quote }}
