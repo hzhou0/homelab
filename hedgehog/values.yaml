@@ -1,0 +1,52 @@
+# homelab-hedgehog values
+
+image:
+  repository: ghcr.io/hzhou0/hedgehog
+  tag: "sha-5fb66c2"
+  pullPolicy: IfNotPresent
+
+buildkit:
+  image: moby/buildkit:v0.34.1-rootless
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+# Nodes pull from here with no pull secret.
+destination: registry.internal.haustorium.net/hedgehog
+# Optional push credentials (keys username, password), created by hand before install.
+registrySecretName: hedgehog-registry
+
+excludeNamespaces:
+  - kube-system
+  # The registry it pushes to, or a patch could leave that registry unable to pull itself.
+  - registry
+  # filebrowser's only finding is a denial of service with no upstream fix; drop once one ships.
+  - app-navidrome
+  # Upstream stopped publishing images, so a finding here would never clear.
+  - neon
+
+# Each scan runs its own syft and grype: raise the memory limit with it.
+scanWorkers: 2
+patchDependencies: false
+extraEnv: {}
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    memory: 4Gi
+
+# bbolt and syft's layer scratch want local disk, not a network filesystem.
+storage:
+  storageClass: topolvm-provisioner
+  size: 20Gi
+
+monitoring:
+  namespace: monitoring
+
+nodeSelector:
+  kubernetes.io/arch: amd64

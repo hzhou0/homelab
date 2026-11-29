@@ -1,0 +1,16 @@
+{{- with .Values.monitoring.namespace }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "hedgehog.fullname" $ }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "hedgehog.selectorLabels" $ | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+{{- end }}

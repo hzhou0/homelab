@@ -1,3 +1,5 @@
+# TODO: copa-patch into the in-cluster registry. Upstream stopped publishing, and this build ships
+# libbrotli1 1.0.9 (CVE-2026-111497) — unused by the storage binaries, so not urgent.
 image:
   repository: neondatabase/neon
   tag: "8464"
@@ -162,6 +164,8 @@ ctl:
 
 # The storage layer records a version per timeline and serves any of them at once, so this list is
 # the whole statement of what can run. A branch naming no version gets the newest present.
+# TODO: copa-patch these too (libbrotli1 1.0.9, CVE-2026-111497); required before any compute
+# enables PostGIS's GDAL drivers or out-db rasters, which reach the decoder through libcurl.
 computeImages:
   16: neondatabase/compute-node-v16:8464
   17: neondatabase/compute-node-v17:8464

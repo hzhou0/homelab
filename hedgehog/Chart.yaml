@@ -1,0 +1,15 @@
+apiVersion: v2
+name: homelab-hedgehog
+description: >-
+  Hedgehog, which patches critical actively exploited vulnerabilities in running images and gates
+  workloads off the vulnerable ones. Foundational — cluster-admin installs it into its own
+  namespace, not an app-*/tool-* one.
+type: application
+version: 0.2.0
+appVersion: "sha-5fb66c2"
+keywords:
+  - hedgehog
+  - vulnerability
+  - admission
+  - homelab
+home: https://github.com/hzhou0/hedgehog

@@ -1,0 +1,25 @@
+{{- /*
+The API server's webhook calls are already allowed by the cluster-wide default deny; only the
+scrape needs a grant here.
+*/ -}}
+{{- with .Values.monitoring.namespace }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-{{ include "hedgehog.fullname" $ }}-metrics
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" $ | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "hedgehog.selectorLabels" $ | nindent 6 }}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ . }}
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+{{- end }}

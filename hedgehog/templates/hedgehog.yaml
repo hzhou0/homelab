@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hedgehog.serviceName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "hedgehog.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: webhook
+      port: 443
+      targetPort: webhook
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# Empty at install so the Pod can mount it; the cert-controller fills and rotates it.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "hedgehog.tlsSecretName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+spec:
+  # bbolt takes an exclusive file lock: one writer.
+  replicas: 1
+  serviceName: {{ include "hedgehog.serviceName" . }}
+  selector:
+    matchLabels:
+      {{- include "hedgehog.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hedgehog.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "hedgehog.fullname" . }}
+      enableServiceLinks: false
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: hedgehog
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: DESTINATION
+              value: {{ required "destination is required" .Values.destination | quote }}
+            - name: DESTINATION_USERNAME
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.registrySecretName }}, key: username, optional: true}
+            - name: DESTINATION_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.registrySecretName }}, key: password, optional: true}
+            # The webhooks match every namespace; this list is the only exclusion.
+            - name: EXCLUDE_NAMESPACES
+              value: {{ append .Values.excludeNamespaces .Release.Namespace | uniq | join "," | quote }}
+            - name: SCAN_WORKERS
+              value: {{ .Values.scanWorkers | quote }}
+            - name: PATCH_DEPENDENCIES
+              value: {{ .Values.patchDependencies | quote }}
+            - name: WEBHOOK_TLS_SECRET_NAME
+              value: {{ include "hedgehog.tlsSecretName" . }}
+            - name: WEBHOOK_CONFIGURATION_NAME
+              value: {{ include "hedgehog.fullname" . }}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: {fieldPath: metadata.namespace}
+            - name: HOME
+              value: /tmp
+            # syft unpacks image layers here: on the PV, not node ephemeral storage.
+            - name: TMPDIR
+              value: /data/work
+            {{- range $k, $v := .Values.extraEnv }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+          ports:
+            - name: webhook
+              containerPort: 8443
+            - name: http
+              containerPort: 8080
+            - name: probes
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: probes
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: probes
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: certs
+              mountPath: /certs
+              readOnly: true
+        # copa builds natively, so BuildKit must share Hedgehog's architecture; loopback keeps it
+        # Pod-private. Rootless needs user namespaces, hence unconfined profiles but no privilege.
+        - name: buildkitd
+          image: {{ .Values.buildkit.image }}
+          args: [--addr, "tcp://127.0.0.1:1234", --oci-worker-no-process-sandbox]
+          resources:
+            {{- toYaml .Values.buildkit.resources | nindent 12 }}
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: Unconfined
+            appArmorProfile:
+              type: Unconfined
+          volumeMounts:
+            - name: buildkit
+              mountPath: /home/user/.local/share/buildkit
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: buildkit
+          emptyDir: {}
+        - name: certs
+          secret:
+            secretName: {{ include "hedgehog.tlsSecretName" . }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ .Values.storage.storageClass }}
+        resources:
+          requests:
+            storage: {{ .Values.storage.size }}

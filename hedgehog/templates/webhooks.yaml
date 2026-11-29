@@ -1,0 +1,42 @@
+{{- $svc := dict "name" (include "hedgehog.serviceName" .) "namespace" .Release.Namespace "port" 443 }}
+# Both fail open: Hedgehog down must never block the cluster. Deleting both is the break-glass.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+webhooks:
+  - name: pods.hedgehog.io
+    clientConfig:
+      service:
+        {{- toYaml (merge (dict "path" "/mutate") $svc) | nindent 8 }}
+    rules:
+      - {apiGroups: [""], apiVersions: [v1], operations: [CREATE], resources: [pods]}
+    failurePolicy: Ignore
+    sideEffects: None
+    admissionReviewVersions: [v1]
+    timeoutSeconds: 5
+    reinvocationPolicy: Never
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+webhooks:
+  - name: workloads.hedgehog.io
+    clientConfig:
+      service:
+        {{- toYaml (merge (dict "path" "/validate") $svc) | nindent 8 }}
+    rules:
+      - {apiGroups: [""], apiVersions: [v1], operations: [CREATE], resources: [pods]}
+      - {apiGroups: [apps], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [deployments, statefulsets, daemonsets, replicasets]}
+      - {apiGroups: [batch], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [jobs, cronjobs]}
+      - {apiGroups: [argoproj.io], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [rollouts]}
+    failurePolicy: Ignore
+    sideEffects: None
+    admissionReviewVersions: [v1]
+    # Inline scans give up at 20 s.
+    timeoutSeconds: 25

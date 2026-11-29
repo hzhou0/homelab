@@ -372,6 +372,15 @@ internetEgress:
     - ff00::/8
 
 # ---------------------------------------------------------------------------
+# Quarantine
+# ---------------------------------------------------------------------------
+# Enforces the label Hedgehog sets on Pods running an image it can't patch: `egress` loses the
+# internet, `full` loses all traffic.
+quarantine:
+  enabled: true
+  label: hedgehog.io/quarantine
+
+# ---------------------------------------------------------------------------
 # WireGuard remote-access tunnel
 # ---------------------------------------------------------------------------
 # A cluster-hosted WireGuard server so admins can tunnel in from off-LAN. Decrypted client traffic

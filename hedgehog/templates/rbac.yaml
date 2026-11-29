@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  # Restarts are a server-side-applied annotation; workload specs are never edited.
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, list, watch, patch]
+  # Read at startup for the serving cert's SAN; the cert-controller then injects caBundle.
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [mutatingwebhookconfigurations, validatingwebhookconfigurations]
+    verbs: [get, list, watch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "hedgehog.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "hedgehog.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# For the cert-controller's serving cert only; Hedgehog itself reads no Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list, watch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "hedgehog.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "hedgehog.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "hedgehog.fullname" . }}
+    namespace: {{ .Release.Namespace }}

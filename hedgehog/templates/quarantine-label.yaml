@@ -1,0 +1,39 @@
+{{- $vap := printf "%s-quarantine-label" (include "hedgehog.fullname" .) }}
+# Hedgehog sets the label only at creation, so nothing else may change it on a running Pod: removing
+# it would lift a quarantine until the next restart. Deleting the binding is the break-glass.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $vap }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [UPDATE]
+        resources: [pods]
+  variables:
+    - name: before
+      expression: >-
+        has(oldObject.metadata.labels) && 'hedgehog.io/quarantine' in oldObject.metadata.labels
+        ? oldObject.metadata.labels['hedgehog.io/quarantine'] : ''
+    - name: after
+      expression: >-
+        has(object.metadata.labels) && 'hedgehog.io/quarantine' in object.metadata.labels
+        ? object.metadata.labels['hedgehog.io/quarantine'] : ''
+  validations:
+    - expression: variables.before == variables.after
+      message: hedgehog.io/quarantine is set when a Pod is created and cannot be changed after.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $vap }}
+  labels:
+    {{- include "hedgehog.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $vap }}
+  validationActions: [Deny]

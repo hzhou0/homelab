@@ -13,3 +13,23 @@ cannot start.
 
 Anything that rewrites workloads to images served here must leave this registry's own namespace
 alone, or it could leave the registry unable to pull itself.
+
+## Install
+
+Zot reads bcrypt entries only. Run `htpasswd` interactively so the password stays out of shell
+history, and keep the plaintext: the pushing client's Secret needs it.
+
+```sh
+htpasswd -nB hedgehog   # or: docker run --rm -it httpd:2.4-alpine htpasswd -nB hedgehog
+
+kubectl create namespace registry
+kubectl -n registry create secret generic registry-htpasswd \
+  --from-literal=htpasswd='hedgehog:$2y$05$...'
+
+helm install registry registry -n registry
+helm upgrade registry registry -n registry
+```
+
+The release name `registry` is assumed by the route, which targets the Service the release names.
+The namespace must exist before the cilium chart publishes that route, since its ReferenceGrant is
+created there.
