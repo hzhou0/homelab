@@ -2,11 +2,11 @@
 
 image:
   repository: ghcr.io/hzhou0/hedgehog
-  tag: "sha-5fb66c2"
+  tag: "sha-578a1fd"
   pullPolicy: IfNotPresent
 
 buildkit:
-  image: moby/buildkit:v0.34.1-rootless
+  image: moby/buildkit:v0.34.2-rootless
   resources:
     requests:
       cpu: 250m

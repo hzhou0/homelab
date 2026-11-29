@@ -53,7 +53,10 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
-        fsGroup: 65532
+        runAsGroup: 65532
+        # Volumes inherit this group, and BuildKit can only overlay-mount its state under a group its
+        # user namespace maps; any other group silently drops it to the copying snapshotter.
+        fsGroup: {{ include "hedgehog.buildkitID" . }}
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -130,8 +133,8 @@ spec:
           resources:
             {{- toYaml .Values.buildkit.resources | nindent 12 }}
           securityContext:
-            runAsUser: 1000
-            runAsGroup: 1000
+            runAsUser: {{ include "hedgehog.buildkitID" . }}
+            runAsGroup: {{ include "hedgehog.buildkitID" . }}
             seccompProfile:
               type: Unconfined
             appArmorProfile:

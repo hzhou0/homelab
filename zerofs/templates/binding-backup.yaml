@@ -115,7 +115,7 @@ spec:
             - name: export-bindings
               # Pinned rather than configurable: the script is written against the kubectl, jq and
               # AWS CLI this image carries, and swapping it swaps the script's interpreter too.
-              image: alpine/k8s:1.36.2
+              image: alpine/k8s:1.36.6
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/export-bindings.sh"]
               env:

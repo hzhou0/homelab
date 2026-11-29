@@ -17,3 +17,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{ define "hedgehog.serviceName" }}{{ include "hedgehog.fullname" . | trunc 55 | trimSuffix "-" }}-webhook{{ end }}
 {{ define "hedgehog.tlsSecretName" }}{{ include "hedgehog.serviceName" . }}-tls{{ end }}
+
+{{- /* The rootless image's own user, which rootlesskit maps as root in its user namespace. */ -}}
+{{ define "hedgehog.buildkitID" }}1000{{ end }}
